@@ -24,6 +24,10 @@ from pathlib import Path
 import av
 
 MIN_HEIGHT = 720
+# Shortest footage worth analysing. Clips shorter than one model window
+# (seq_len / fps) are edge-padded to a single window by the streaming inference,
+# so the window length is no longer a hard floor.
+MIN_ANALYSIS_SECONDS = 4.0
 
 
 @dataclass(frozen=True)
@@ -87,7 +91,7 @@ def validate_video(path, *, seq_len: int, fps: float, min_height: int = MIN_HEIG
             f"Video resolution {info.width}x{info.height} is below the {min_height}p minimum. "
             f"Please use footage at least {min_height}p."
         )
-    min_seconds = (seq_len / fps) if fps and fps > 0 else 0.0
+    min_seconds = min(MIN_ANALYSIS_SECONDS, (seq_len / fps) if fps and fps > 0 else MIN_ANALYSIS_SECONDS)
     if min_seconds > 0 and 0 < info.duration_s < min_seconds:
         raise VideoValidationError(
             f"Video is too short ({info.duration_s:.0f}s); the model needs at least "

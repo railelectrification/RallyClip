@@ -133,3 +133,12 @@ def test_config_defaults_response_contract(client):
         assert key not in payload["defaults"]
     assert isinstance(payload["available_devices"], list)
     assert isinstance(payload["defaults"], dict)
+
+
+def test_reads_reject_rebound_host():
+    """DNS rebinding: a GET whose Host is not loopback is refused, not served."""
+    from gui import app as gui_app
+
+    client = gui_app.app.test_client()
+    assert client.get("/api/library", headers={"Host": "evil.example:8000"}).status_code == 403
+    assert client.get("/api/health", headers={"Host": "127.0.0.1:8000"}).status_code != 403

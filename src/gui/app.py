@@ -274,14 +274,18 @@ def _reject_cross_origin_writes():
     Multipart form POSTs skip CORS preflight, so CORS alone does not stop a
     malicious website from submitting jobs with attacker-chosen output paths.
     """
+    # Host check on every request, reads included: a DNS-rebinding page is
+    # same-origin with this server, so CORS does not stop it reading the
+    # library, source videos or CSVs. A rebound request still carries the
+    # attacker's hostname in Host.
+    host = (request.host or "").rsplit(":", 1)[0]
+    if host not in _LOCAL_HOSTS:
+        return jsonify({"error": "Forbidden host"}), 403
     if request.method not in {"POST", "PUT", "DELETE", "PATCH"}:
         return None
     origin = request.headers.get("Origin")
     if origin and not _LOCAL_ORIGIN_RE.match(origin):
         return jsonify({"error": "Forbidden origin"}), 403
-    host = (request.host or "").rsplit(":", 1)[0]
-    if host not in _LOCAL_HOSTS:
-        return jsonify({"error": "Forbidden host"}), 403
     return None
 
 
@@ -2187,7 +2191,9 @@ def _start_folder_analysis_job(sources: list[Path], cfg: Dict[str, Any]) -> str:
                 f"{first.width}x{first.height} at {first.fps:.2f} fps; import clips from a single recording."
             )
         durations.append(info.duration_s)
-    min_s = int(cfg["seq_len"]) / float(cfg["fps"])
+    from runtime.video_validation import MIN_ANALYSIS_SECONDS
+
+    min_s = min(MIN_ANALYSIS_SECONDS, int(cfg["seq_len"]) / float(cfg["fps"]))
     total_s = sum(durations)
     # Like validate_video, only reject a known length: MPEG-TS often reports none.
     if min(durations) > 0 and total_s < min_s:
