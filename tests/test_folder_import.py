@@ -419,7 +419,7 @@ def test_folder_preflight_rejects_mismatched_clips(gui, monkeypatch, second, err
 
 @pytest.mark.parametrize(
     "lengths, ok",
-    [((4.0, 4.0), False), ((6.0, 6.0), True), ((0.0, 4.0), True)],  # 0 = unknown (MPEG-TS)
+    [((1.5, 1.5), False), ((6.0, 6.0), True), ((0.0, 1.0), True)],  # 0 = unknown (MPEG-TS)
 )
 def test_folder_preflight_sums_clip_lengths(gui, monkeypatch, lengths, ok):
     _fake_probe(gui, monkeypatch, {"a.mp4": (1920, 1080, 30.0, lengths[0]), "b.mp4": (1920, 1080, 30.0, lengths[1])})

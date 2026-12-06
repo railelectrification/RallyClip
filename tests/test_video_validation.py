@@ -70,6 +70,13 @@ def test_probe_video_wraps_metadata_errors(tmp_path, monkeypatch):
     assert container.closed
 
 
+def test_shorter_than_one_window_accepted(tmp_path):
+    clip = tmp_path / "short12.mp4"
+    make_clip(clip, duration_s=12.0)  # < 20s window: padded at inference, not rejected
+    info = validate_video(clip, seq_len=SEQ_LEN, fps=FPS)
+    assert info.duration_s > 11.0
+
+
 def test_sub_720p_rejected(tmp_path):
     clip = tmp_path / "small.mp4"
     make_clip(clip, duration_s=30.0, width=640, height=360)
@@ -80,7 +87,7 @@ def test_sub_720p_rejected(tmp_path):
 
 def test_too_short_rejected(tmp_path):
     clip = tmp_path / "short.mp4"
-    make_clip(clip, duration_s=5.0)  # 720p but < 20s
+    make_clip(clip, duration_s=2.0)  # 720p but under MIN_ANALYSIS_SECONDS
     with pytest.raises(VideoValidationError) as ei:
         validate_video(clip, seq_len=SEQ_LEN, fps=FPS)
     assert "too short" in str(ei.value).lower()

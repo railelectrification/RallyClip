@@ -321,14 +321,16 @@ def test_multitrack_rejects_bad_window_shape():
         run_multitrack_windowed_inference_stream(list(rows), bad_win, 10, 5, num_tracks=3)
 
 
-def test_multitrack_raises_when_video_too_short():
-    rows = [np.ones(4, dtype=np.float32) for _ in range(5)]  # < seq_len
+def test_multitrack_pads_short_video_to_one_window():
+    rows = [np.full(4, i, dtype=np.float32) for i in range(5)]  # < seq_len
 
     def win_k(window):
-        return np.zeros((3, window.shape[0]), dtype=np.float32)
+        assert window.shape == (10, 4)
+        return np.stack([window[:, 0]] * 3)
 
-    with pytest.raises(ValueError, match="too short"):
-        run_multitrack_windowed_inference_stream(list(rows), win_k, 10, 5, num_tracks=3)
+    got = run_multitrack_windowed_inference_stream(list(rows), win_k, 10, 5, num_tracks=3)
+    assert got.shape == (3, 5)
+    assert np.array_equal(got[0], np.arange(5, dtype=np.float32))
 
 
 # --- hybrid false-positive filtering (smoothing + post-merge duration floor) ---

@@ -334,7 +334,14 @@ def run_windowed_inference_average_stream(
             next_start += step
 
     if n < L:
-        raise ValueError("input video too short for the chosen sequence_length")
+        if n == 0:
+            raise ValueError("no feature rows: the video produced no analysable frames")
+        # Short clip: edge-pad one window to L rows and keep the first n outputs.
+        while len(ring) < L:
+            ring.append(ring[-1])
+        _grow(L)
+        _fire(0)
+        return (summed[:n] / np.maximum(counts[:n], 1)).astype(np.float32)
     # End-anchored tail window, appended only when it does not coincide with the last
     # regular start -- matches generate_start_indices' trailing append exactly.
     if (next_start - step) + L < n:
@@ -489,7 +496,14 @@ def run_multitrack_windowed_inference_stream(
             next_start += step
 
     if n < L:
-        raise ValueError("input video too short for the chosen sequence_length")
+        if n == 0:
+            raise ValueError("no feature rows: the video produced no analysable frames")
+        # Short clip: edge-pad one window to L rows and keep the first n outputs.
+        while len(ring) < L:
+            ring.append(ring[-1])
+        _grow(L)
+        _fire(0)
+        return (summed[:, :n] / np.maximum(counts[:n], 1)).astype(np.float32)
     # End-anchored tail window, appended only when it does not coincide with the
     # last regular start -- matches the single-track path's trailing append.
     if (next_start - step) + L < n:

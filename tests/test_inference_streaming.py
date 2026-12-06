@@ -69,11 +69,26 @@ def test_stream_matches_batch_bit_for_bit(num_frames, sequence_length, overlap):
     assert np.array_equal(got, expected)
 
 
-def test_stream_rejects_too_short_input():
+def test_stream_pads_short_input_to_one_window():
     rng = np.random.default_rng(1)
     features = rng.standard_normal((30, 8)).astype(np.float32)
-    with pytest.raises(ValueError):
-        run_windowed_inference_average_stream(iter(features), _make_run_window(), 100, 50)
+    seen = []
+
+    def run_window(window):
+        seen.append(window)
+        return window.sum(axis=1)
+
+    got = run_windowed_inference_average_stream(iter(features), run_window, 100, 50)
+    assert len(seen) == 1 and seen[0].shape == (100, 8)
+    # Edge padding repeats the last real row; outputs cover only the real rows.
+    assert np.array_equal(seen[0][30:], np.repeat(features[-1:], 70, axis=0))
+    assert got.shape == (30,)
+    assert np.allclose(got, features.sum(axis=1))
+
+
+def test_stream_rejects_empty_input():
+    with pytest.raises(ValueError, match="no feature rows"):
+        run_windowed_inference_average_stream(iter(()), _make_run_window(), 100, 50)
 
 
 def test_stream_validates_overlap():
